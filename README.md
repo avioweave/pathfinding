@@ -40,4 +40,10 @@ shared library than reimplemented per repo, same shape as `foundation` and `rigg
 
 ## Status
 
-Scaffold only as of 2026-12-31. See `avioweave/avioweave` tracker.
+v1 shipped (2026-12-31): `src/graph.ts` (`buildGraph`), `src/astar.ts` (`aStar`, admissible
+`euclideanHeuristic`, `zeroHeuristic`/Dijkstra fallback), `src/variants.ts`
+(`buildPedestrianGraph`/`buildVehicleGraph` sharing the `astar.ts` core), and `src/preference.ts`
+(types + a documented, intentionally unimplemented extension point for item 4 above). 26 unit
+tests pass, including a hand-built known-answer graph and a cross-check against an independent BFS
+oracle on a 6x6 grid. Live demo: <https://avioweave.github.io/pathfinding/> (plain canvas, builds a
+real grid graph and runs the real `aStar()` on click). See `avioweave/avioweave` tracker.

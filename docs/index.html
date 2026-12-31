@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AvioWeave Pathfinding demo</title>
+<meta name="description" content="A*/Dijkstra pathfinding over a navigable graph -- live interactive demo of the real exported buildGraph/aStar functions on a clickable grid.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AvioWeave Pathfinding">
+<meta property="og:description" content="Classical A* ground-agent pathfinding -- live interactive demo of the real exported buildGraph/aStar functions.">
+<meta property="og:url" content="https://avioweave.github.io/pathfinding/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="AvioWeave Pathfinding">
+<meta name="twitter:description" content="Classical A* ground-agent pathfinding -- live interactive demo of the real exported buildGraph/aStar functions.">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<header>
+  <h1>AvioWeave Pathfinding <small>demo</small></h1>
+  <p class="lede">A navigable-graph library, not a visual asset — this page builds a real grid graph with
+    <code>buildGraph()</code> and searches it with the real exported <code>aStar()</code>, then draws exactly what
+    it returned (settled nodes, then the final path). No ML; zero dependency beyond this package.
+    <a href="https://github.com/avioweave/pathfinding#readme">How to use it</a></p>
+</header>
+<main>
+  <figure class="view" id="view">
+    <canvas id="scene" width="640" height="480" tabindex="0"
+      aria-label="Grid graph; click cells to toggle walls, click Find Path to run A*"></canvas>
+    <output id="stats" class="stats"></output>
+    <div class="legend">
+      <span><i class="swatch" style="background:#4caf50"></i>start</span>
+      <span><i class="swatch" style="background:#ef5350"></i>goal</span>
+      <span><i class="swatch" style="background:#272b33"></i>wall</span>
+      <span><i class="swatch" style="background:#2b4a63"></i>settled (explored)</span>
+      <span><i class="swatch" style="background:#ffd166"></i>path</span>
+    </div>
+  </figure>
+  <aside class="side">
+    <fieldset class="grp">
+      <legend>Grid</legend>
+      <label>Rows x Cols
+        <select id="gridSize">
+          <option value="12x16" selected>12 x 16</option>
+          <option value="20x28">20 x 28</option>
+          <option value="30x40">30 x 40</option>
+        </select>
+      </label>
+      <label>Heuristic
+        <select id="heuristicSel">
+          <option value="euclidean" selected>Euclidean (A*)</option>
+          <option value="zero">Zero (Dijkstra)</option>
+        </select>
+      </label>
+      <label>Click mode
+        <select id="clickMode">
+          <option value="wall" selected>Toggle wall</option>
+          <option value="start">Set start</option>
+          <option value="goal">Set goal</option>
+        </select>
+      </label>
+      <div class="row">
+        <button type="button" id="runBtn" class="primary">Find path</button>
+        <button type="button" id="mazeBtn">Random walls</button>
+        <button type="button" id="clearBtn">Clear walls</button>
+      </div>
+    </fieldset>
+
+    <pre id="specOut" class="spec" aria-live="polite"></pre>
+  </aside>
+</main>
+<footer>
+  Source: <a href="https://github.com/avioweave/pathfinding">github.com/avioweave/pathfinding</a> &middot;
+  Part of the <a href="https://avioweave.github.io/">AvioWeave</a> family.
+</footer>
+<script type="module" src="demo.js"></script>
+</body>
+</html>
