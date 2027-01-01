@@ -101,7 +101,11 @@ main {
   padding: 0.3rem 0.4rem;
 }
 
-.row { display: flex; gap: 0.5rem; }
+.row { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+
+.chk { display: flex; align-items: flex-start; gap: 0.4rem; }
+.chk input { margin-top: 0.2rem; }
+.hint { font-size: 0.78rem; color: var(--muted); margin: 0.6rem 0 0; }
 
 button {
   background: #202532;

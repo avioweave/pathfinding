@@ -2,7 +2,16 @@
 // directly (built ESM copied from dist/index.js) and draws exactly what
 // they returned -- no separate "pretend" implementation for the visuals.
 // window.demo exposes a small API for headless checks.
-import { buildGraph, aStar, euclideanHeuristic, zeroHeuristic } from './src/index.js';
+import {
+  buildGraph,
+  aStar,
+  euclideanHeuristic,
+  zeroHeuristic,
+  replanPath,
+  isPathBlocked,
+  buildHierarchicalGraph,
+  findHierarchicalPath,
+} from './src/index.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
@@ -26,6 +35,7 @@ let terrain = new Map(); // cellId -> terrain key ('normal' implied when absent)
 let startId = '0,0';
 let goalId = `${cols - 1},${rows - 1}`;
 let lastResult = null;
+let lastGraph = null;
 let animTimer = null;
 
 function nodeId(x, y) {
@@ -152,8 +162,19 @@ function runSearch() {
 
   const graph = buildCurrentGraph();
   const heuristic = $('heuristicSel').value === 'zero' ? zeroHeuristic : euclideanHeuristic;
-  const result = aStar(graph, startId, goalId, { heuristic });
+  const useHierarchical = $('hierarchicalChk').checked;
+  let result;
+  let hierarchicalInfo = null;
+  if (useHierarchical) {
+    const clusterSize = Math.max(2, Math.round(Math.min(rows, cols) / 4));
+    const hgraph = buildHierarchicalGraph(graph, { clusterSize });
+    result = findHierarchicalPath(hgraph, startId, goalId, { heuristic });
+    hierarchicalInfo = { clusterSize, clusterCount: hgraph.clusters.size, abstractNodeCount: hgraph.abstract.nodes.size };
+  } else {
+    result = aStar(graph, startId, goalId, { heuristic });
+  }
   lastResult = result;
+  lastGraph = graph;
 
   const order = result.visitedOrder;
   let i = 0;
@@ -163,18 +184,67 @@ function runSearch() {
     drawGrid(order.slice(0, i), i >= order.length ? result.path : null);
     if (i >= order.length) {
       clearAnim();
-      report(result);
+      report(result, hierarchicalInfo);
     }
   }, 16);
 }
 
-function report(result) {
+/**
+ * Demonstrates dynamic-obstacle replanning: drops a wall on the middle of
+ * the last found path (simulating an obstacle appearing mid-walk), then
+ * calls the real `replanPath()` from the agent's simulated current position
+ * (one third of the way along) to the same goal, and draws the new route.
+ * Uses `isPathBlocked()` first so the report states plainly whether a
+ * replan was actually needed.
+ */
+function dropObstacleAndReplan() {
+  if (!lastResult || !lastResult.found || lastResult.path.length < 4) {
+    stats.textContent = 'find a path first (need at least a few steps to drop an obstacle on).';
+    return;
+  }
+  clearAnim();
+  const path = lastResult.path;
+  const currentIndex = Math.floor(path.length / 3);
+  const obstacleIndex = Math.floor((path.length * 2) / 3);
+  const currentId = path[currentIndex];
+  const obstacleId = path[obstacleIndex];
+  if (obstacleId === startId || obstacleId === goalId || obstacleIndex <= currentIndex) {
+    stats.textContent = 'path too short to demonstrate a mid-walk obstacle; try a bigger grid.';
+    return;
+  }
+
+  const blocked = new Set([obstacleId]);
+  const wasBlocked = isPathBlocked(path, blocked, currentIndex);
+  walls.add(obstacleId);
+
+  const graph = buildCurrentGraph();
+  const replanned = replanPath(graph, currentId, goalId, { blockedIds: new Set(), heuristic: euclideanHeuristic });
+  lastResult = replanned;
+  lastGraph = graph;
+  drawGrid(null, replanned.path.length ? replanned.path : null);
+  stats.textContent = replanned.found
+    ? `obstacle dropped at ${obstacleId} (was on path: ${wasBlocked}) -- replanned from ${currentId}: ${replanned.path.length} nodes, cost ${replanned.cost.toFixed(2)}`
+    : `obstacle dropped at ${obstacleId} -- replanning from ${currentId} found no path (fully cut off)`;
+  specOut.textContent = [
+    `// dynamic obstacle demo: wall added at "${obstacleId}" mid-walk`,
+    `isPathBlocked(path, new Set(["${obstacleId}"]), ${currentIndex}) -> ${wasBlocked}`,
+    `replanPath(graph, "${currentId}", "${goalId}", { blockedIds: new Set() })`,
+    `found=${replanned.found}  cost=${replanned.found ? replanned.cost.toFixed(3) : 'Infinity'}`,
+  ].join('\n');
+}
+
+function report(result, hierarchicalInfo) {
   stats.textContent = result.found
     ? `path found: ${result.path.length} nodes, cost ${result.cost.toFixed(2)}, ${result.visitedCount} nodes settled`
     : `no path: ${result.visitedCount} nodes settled, goal unreachable`;
   specOut.textContent = [
     `buildGraph({ nodes: ${rows * cols - walls.size}, edges: ... })`,
-    `aStar(graph, "${startId}", "${goalId}", { heuristic: ${$('heuristicSel').value === 'zero' ? 'zeroHeuristic' : 'euclideanHeuristic'} })`,
+    hierarchicalInfo
+      ? `buildHierarchicalGraph(graph, { clusterSize: ${hierarchicalInfo.clusterSize} }) -> ${hierarchicalInfo.clusterCount} clusters, ${hierarchicalInfo.abstractNodeCount} abstract nodes (vs. ${rows * cols - walls.size} full nodes)`
+      : '',
+    hierarchicalInfo
+      ? `findHierarchicalPath(hgraph, "${startId}", "${goalId}", { heuristic: ${$('heuristicSel').value === 'zero' ? 'zeroHeuristic' : 'euclideanHeuristic'} })`
+      : `aStar(graph, "${startId}", "${goalId}", { heuristic: ${$('heuristicSel').value === 'zero' ? 'zeroHeuristic' : 'euclideanHeuristic'} })`,
     `found=${result.found}  cost=${result.found ? result.cost.toFixed(3) : 'Infinity'}  visitedCount=${result.visitedCount}`,
     result.found ? `path=[${result.path.join(' -> ')}]` : '',
   ]
@@ -267,6 +337,7 @@ $('runBtn').addEventListener('click', runSearch);
 $('mazeBtn').addEventListener('click', randomWalls);
 $('clearBtn').addEventListener('click', clearWalls);
 $('terrainBtn').addEventListener('click', sampleTerrain);
+$('obstacleBtn').addEventListener('click', dropObstacleAndReplan);
 
 applyGridSize();
 
@@ -279,6 +350,15 @@ window.demo = {
     const heuristic = heuristicName === 'zero' ? zeroHeuristic : euclideanHeuristic;
     return aStar(graph, startId, goalId, { heuristic });
   },
+  runHierarchicalSync(clusterSize, heuristicName = 'euclidean') {
+    if (walls.has(startId)) walls.delete(startId);
+    if (walls.has(goalId)) walls.delete(goalId);
+    const graph = buildCurrentGraph();
+    const heuristic = heuristicName === 'zero' ? zeroHeuristic : euclideanHeuristic;
+    const hgraph = buildHierarchicalGraph(graph, { clusterSize });
+    return { result: findHierarchicalPath(hgraph, startId, goalId, { heuristic }), clusterCount: hgraph.clusters.size };
+  },
+  dropObstacleAndReplan,
   setGridSize(value) {
     $('gridSize').value = value;
     applyGridSize();

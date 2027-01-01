@@ -19,3 +19,13 @@ export { buildPedestrianGraph, buildVehicleGraph, findPedestrianPath, findVehicl
 
 export type { PathPreferenceModel } from './preference.ts';
 export { applyPathPreference } from './preference.ts';
+
+export type { RebuildGraphWithoutOptions, ReplanOptions, ReplanResult } from './replan.ts';
+export { isPathBlocked, rebuildGraphWithout, replanPath } from './replan.ts';
+
+export type {
+  BuildHierarchicalGraphOptions,
+  HierarchicalGraph,
+  HierarchicalPathOptions,
+} from './hierarchical.ts';
+export { buildHierarchicalGraph, findHierarchicalPath } from './hierarchical.ts';

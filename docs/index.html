@@ -62,12 +62,21 @@
           <option value="goal">Set goal</option>
         </select>
       </label>
+      <label class="chk"><input type="checkbox" id="hierarchicalChk"> Use hierarchical search (clusters large maps into an
+        abstract graph via <code>buildHierarchicalGraph()</code>/<code>findHierarchicalPath()</code> instead of plain
+        <code>aStar()</code> -- same cost, fewer nodes searched on big grids)</label>
       <div class="row">
         <button type="button" id="runBtn" class="primary">Find path</button>
         <button type="button" id="mazeBtn">Random walls</button>
         <button type="button" id="terrainBtn">Sample terrain</button>
         <button type="button" id="clearBtn">Clear walls</button>
       </div>
+      <div class="row">
+        <button type="button" id="obstacleBtn">Drop moving obstacle mid-path &amp; replan</button>
+      </div>
+      <p class="hint">Find a path first, then click "Drop moving obstacle" to simulate an obstacle appearing partway
+        along the agent's walk -- it calls the real <code>replanPath()</code> from the agent's simulated current
+        position, not a restart from the original start.</p>
     </fieldset>
 
     <pre id="specOut" class="spec" aria-live="polite"></pre>
