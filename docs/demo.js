@@ -14,6 +14,15 @@ let rows = 12;
 let cols = 16;
 let cell = 36;
 let walls = new Set();
+// Per-cell terrain cost multiplier, default 1 ("normal"). Road cells are cheaper to
+// traverse than off-road; rough terrain is more expensive. This is real edge-weight
+// data fed straight into buildGraph()'s `weight` field, not a cosmetic overlay.
+const TERRAIN = {
+  road: { cost: 0.4, color: '#3b4a5c', label: 'road' },
+  normal: { cost: 1, color: '#12151c', label: 'off-road' },
+  rough: { cost: 3, color: '#4a3a24', label: 'rough terrain' },
+};
+let terrain = new Map(); // cellId -> terrain key ('normal' implied when absent)
 let startId = '0,0';
 let goalId = `${cols - 1},${rows - 1}`;
 let lastResult = null;
@@ -21,6 +30,11 @@ let animTimer = null;
 
 function nodeId(x, y) {
   return `${x},${y}`;
+}
+
+function terrainCost(id) {
+  const key = terrain.get(id) ?? 'normal';
+  return TERRAIN[key].cost;
 }
 
 function parseGridSize(value) {
@@ -34,7 +48,14 @@ function resizeCanvas() {
   canvas.height = rows * cell;
 }
 
-/** Builds the real NavGraph from the current grid: 4-directional, unit weight, walls removed as nodes. */
+/**
+ * Builds the real NavGraph from the current grid: 4-directional, walls removed as
+ * nodes (obstacle avoidance -- an impassable cell simply never becomes a node, so
+ * aStar() can never route through it), edge weight = average of the two endpoint
+ * cells' terrain cost (terrain-cost weighting -- a road edge is cheap, rough terrain
+ * is expensive, so the real aStar() naturally prefers roads over cutting cross-country
+ * even though both are unobstructed).
+ */
 function buildCurrentGraph() {
   const nodes = [];
   for (let y = 0; y < rows; y += 1) {
@@ -49,8 +70,12 @@ function buildCurrentGraph() {
     const [x, y] = node.id.split(',').map(Number);
     const right = nodeId(x + 1, y);
     const down = nodeId(x, y + 1);
-    if (present.has(right)) edges.push({ from: node.id, to: right, weight: 1 });
-    if (present.has(down)) edges.push({ from: node.id, to: down, weight: 1 });
+    if (present.has(right)) {
+      edges.push({ from: node.id, to: right, weight: (terrainCost(node.id) + terrainCost(right)) / 2 });
+    }
+    if (present.has(down)) {
+      edges.push({ from: node.id, to: down, weight: (terrainCost(node.id) + terrainCost(down)) / 2 });
+    }
   }
   return buildGraph({ nodes, edges });
 }
@@ -69,7 +94,7 @@ function drawGrid(visitedSoFar, path) {
       const id = nodeId(x, y);
       const px = x * cell;
       const py = y * cell;
-      ctx.fillStyle = walls.has(id) ? '#272b33' : '#12151c';
+      ctx.fillStyle = walls.has(id) ? '#272b33' : TERRAIN[terrain.get(id) ?? 'normal'].color;
       ctx.fillRect(px, py, cell - 1, cell - 1);
     }
   }
@@ -162,6 +187,7 @@ function applyGridSize() {
   rows = r;
   cols = c;
   walls = new Set();
+  terrain = new Map();
   startId = nodeId(0, 0);
   goalId = nodeId(cols - 1, rows - 1);
   resizeCanvas();
@@ -189,6 +215,25 @@ function randomWalls() {
 
 function clearWalls() {
   walls = new Set();
+  terrain = new Map();
+  drawGrid(null, null);
+}
+
+/** Lays a cheap "road" strip across the grid plus a patch of expensive rough terrain,
+ *  so the default view already demonstrates terrain-cost weighting, not just obstacles. */
+function sampleTerrain() {
+  terrain = new Map();
+  const midRow = Math.floor(rows / 2);
+  for (let x = 0; x < cols; x += 1) {
+    const id = nodeId(x, midRow);
+    if (id !== startId && id !== goalId) terrain.set(id, 'road');
+  }
+  for (let y = 1; y < Math.min(rows - 1, 4); y += 1) {
+    for (let x = Math.floor(cols / 3); x < Math.floor(cols / 3) + 3 && x < cols; x += 1) {
+      const id = nodeId(x, y);
+      if (id !== startId && id !== goalId && !walls.has(id)) terrain.set(id, 'rough');
+    }
+  }
   drawGrid(null, null);
 }
 
@@ -203,10 +248,15 @@ canvas.addEventListener('click', (event) => {
     if (id !== goalId) startId = id;
   } else if (mode === 'goal') {
     if (id !== startId) goalId = id;
-  } else {
+  } else if (mode === 'wall') {
     if (id === startId || id === goalId) return;
     if (walls.has(id)) walls.delete(id);
     else walls.add(id);
+  } else {
+    // 'road' or 'rough' terrain brush: paints a cost, does not block traversal.
+    if (id === startId || id === goalId) return;
+    walls.delete(id);
+    terrain.set(id, terrain.get(id) === mode ? 'normal' : mode);
   }
   clearAnim();
   drawGrid(null, null);
@@ -216,6 +266,7 @@ $('gridSize').addEventListener('change', applyGridSize);
 $('runBtn').addEventListener('click', runSearch);
 $('mazeBtn').addEventListener('click', randomWalls);
 $('clearBtn').addEventListener('click', clearWalls);
+$('terrainBtn').addEventListener('click', sampleTerrain);
 
 applyGridSize();
 
@@ -236,7 +287,12 @@ window.demo = {
     walls = new Set(ids);
     drawGrid(null, null);
   },
+  setTerrain(entries) {
+    terrain = new Map(entries);
+    drawGrid(null, null);
+  },
+  sampleTerrain,
   getState() {
-    return { rows, cols, startId, goalId, wallCount: walls.size, lastResult };
+    return { rows, cols, startId, goalId, wallCount: walls.size, terrain: [...terrain.entries()], lastResult };
   },
 };

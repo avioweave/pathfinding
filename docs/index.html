@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AvioWeave Pathfinding demo</title>
-<meta name="description" content="A*/Dijkstra pathfinding over a navigable graph -- live interactive demo of the real exported buildGraph/aStar functions on a clickable grid.">
+<meta name="description" content="A*/Dijkstra pathfinding over a navigable graph -- live interactive demo of the real exported buildGraph/aStar functions on a clickable grid with obstacles and terrain-cost weighting (roads vs. off-road).">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AvioWeave Pathfinding">
 <meta property="og:description" content="Classical A* ground-agent pathfinding -- live interactive demo of the real exported buildGraph/aStar functions.">
@@ -30,7 +30,9 @@
     <div class="legend">
       <span><i class="swatch" style="background:#4caf50"></i>start</span>
       <span><i class="swatch" style="background:#ef5350"></i>goal</span>
-      <span><i class="swatch" style="background:#272b33"></i>wall</span>
+      <span><i class="swatch" style="background:#272b33"></i>wall (obstacle)</span>
+      <span><i class="swatch" style="background:#3b4a5c"></i>road (cost 0.4x)</span>
+      <span><i class="swatch" style="background:#4a3a24"></i>rough terrain (cost 3x)</span>
       <span><i class="swatch" style="background:#2b4a63"></i>settled (explored)</span>
       <span><i class="swatch" style="background:#ffd166"></i>path</span>
     </div>
@@ -53,7 +55,9 @@
       </label>
       <label>Click mode
         <select id="clickMode">
-          <option value="wall" selected>Toggle wall</option>
+          <option value="wall" selected>Toggle wall (obstacle)</option>
+          <option value="road">Paint road (cheap terrain)</option>
+          <option value="rough">Paint rough terrain (expensive)</option>
           <option value="start">Set start</option>
           <option value="goal">Set goal</option>
         </select>
@@ -61,6 +65,7 @@
       <div class="row">
         <button type="button" id="runBtn" class="primary">Find path</button>
         <button type="button" id="mazeBtn">Random walls</button>
+        <button type="button" id="terrainBtn">Sample terrain</button>
         <button type="button" id="clearBtn">Clear walls</button>
       </div>
     </fieldset>

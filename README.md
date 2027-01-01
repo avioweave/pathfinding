@@ -43,7 +43,24 @@ shared library than reimplemented per repo, same shape as `foundation` and `rigg
 v1 shipped (2026-12-31): `src/graph.ts` (`buildGraph`), `src/astar.ts` (`aStar`, admissible
 `euclideanHeuristic`, `zeroHeuristic`/Dijkstra fallback), `src/variants.ts`
 (`buildPedestrianGraph`/`buildVehicleGraph` sharing the `astar.ts` core), and `src/preference.ts`
-(types + a documented, intentionally unimplemented extension point for item 4 above). 26 unit
-tests pass, including a hand-built known-answer graph and a cross-check against an independent BFS
-oracle on a 6x6 grid. Live demo: <https://avioweave.github.io/pathfinding/> (plain canvas, builds a
-real grid graph and runs the real `aStar()` on click). See `avioweave/avioweave` tracker.
+(types + a documented, intentionally unimplemented extension point for item 4 above). 28 unit
+tests pass, including a hand-built known-answer graph, a cross-check against an independent BFS
+oracle on a 6x6 grid, and two tie-breaking tests on a diamond graph with two equal-cost paths
+(deterministic repeat-run behavior, and exploration-order-driven branch selection). Live demo:
+<https://avioweave.github.io/pathfinding/> (plain canvas, builds a real grid graph and runs the
+real `aStar()` on click) now also demonstrates terrain-cost weighting (a "road" brush at 0.4x cost,
+"rough terrain" at 3x, vs. a hard "wall" obstacle that removes the node entirely) alongside
+obstacle avoidance, so the visual difference between "blocked" and "expensive but passable" is
+explicit. See `avioweave/avioweave` tracker.
+
+## Relationship to `@avioweave/foundation`
+
+Checked `@avioweave/foundation` (the org's shared math/hash/noise/PRNG/Voronoi/scatter base)
+before writing this package's primitives. None of its exports apply here: `buildGraph`'s edge-
+weight defaulting only needs a plain Euclidean distance (`Math.hypot`, already inlined as
+`euclideanDistance` in `graph.ts`), and `aStar`'s binary min-heap is priority-queue logic with no
+seeded-randomness, noise, or placement component foundation solves. Nothing in `graph.ts`/
+`astar.ts`/`variants.ts` was reimplemented that foundation already provides. If a future caller
+needs deterministic seeded jitter over graph-derived positions (e.g. scattering NPCs along a
+path), that composition point is `foundation`'s `scatter.ts` consuming this package's `NavGraph`
+node coordinates as input, not a change to this package.

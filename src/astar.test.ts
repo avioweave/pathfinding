@@ -104,6 +104,60 @@ describe('aStar edge cases', () => {
   });
 });
 
+describe('aStar tie-breaking', () => {
+  /**
+   * Diamond graph with two equal-cost paths A->B->D and A->C->D (cost 2 each,
+   * heuristic exactly 2 for both B and C so f-scores tie throughout).
+   *        B
+   *       / \
+   *      A   D
+   *       \ /
+   *        C
+   */
+  function diamondGraph(firstBranch: 'B' | 'C') {
+    const nodes = [
+      { id: 'A', x: 0, y: 0 },
+      { id: 'B', x: 1, y: 1 },
+      { id: 'C', x: 1, y: -1 },
+      { id: 'D', x: 2, y: 0 },
+    ];
+    const bEdges = [
+      { from: 'A', to: 'B', weight: Math.SQRT2 },
+      { from: 'B', to: 'D', weight: Math.SQRT2 },
+    ];
+    const cEdges = [
+      { from: 'A', to: 'C', weight: Math.SQRT2 },
+      { from: 'C', to: 'D', weight: Math.SQRT2 },
+    ];
+    // Edge insertion order is the only difference between the two fixtures.
+    const edges = firstBranch === 'B' ? [...bEdges, ...cEdges] : [...cEdges, ...bEdges];
+    return buildGraph({ nodes, edges });
+  }
+
+  it('is deterministic: re-running the same tied graph always returns the same path', () => {
+    const graph = diamondGraph('B');
+    const first = aStar(graph, 'A', 'D', { heuristic: zeroHeuristic });
+    for (let i = 0; i < 5; i += 1) {
+      const again = aStar(graph, 'A', 'D', { heuristic: zeroHeuristic });
+      expect(again.path).toEqual(first.path);
+      expect(again.cost).toBeCloseTo(first.cost, 10);
+    }
+  });
+
+  it('both tied branches are equally optimal regardless of which wins the tie', () => {
+    const viaB = aStar(diamondGraph('B'), 'A', 'D', { heuristic: zeroHeuristic });
+    const viaC = aStar(diamondGraph('C'), 'A', 'D', { heuristic: zeroHeuristic });
+    expect(viaB.found).toBe(true);
+    expect(viaC.found).toBe(true);
+    expect(viaB.cost).toBeCloseTo(viaC.cost, 10);
+    expect(viaB.cost).toBeCloseTo(2 * Math.SQRT2, 10);
+    // Tie-break follows edge-exploration order: whichever branch is adjacency-listed
+    // first for A is the one settled first, deterministically, on each fixture.
+    expect(viaB.path).toEqual(['A', 'B', 'D']);
+    expect(viaC.path).toEqual(['A', 'C', 'D']);
+  });
+});
+
 describe('aStar on a larger grid, cross-checked brute-force', () => {
   /** 6x6 grid, 4-directional, a couple of walls, weight 1 per step. */
   function buildGridGraph() {
